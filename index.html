@@ -36,6 +36,7 @@ nav button i{display:block;font-style:normal;font-size:22px}nav button.on{color:
 .opt.l{direction:ltr}
 .msg{text-align:center;padding:10px;border-radius:12px;margin:8px 0;font-weight:700}.msg.ok{background:#e3f5ea;color:var(--ok)}.msg.no{background:#fbe6e4;color:var(--bad)}
 .top{display:flex;align-items:center;gap:8px;margin-bottom:10px}.top button.b{border:0;background:#dcecee;color:var(--p);border-radius:12px;padding:8px 14px;font-size:15px;font-family:inherit;cursor:pointer}
+.updo{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:flex;align-items:center;justify-content:center;padding:20px}.updb{background:#fff;border-radius:18px;padding:20px;width:100%;max-width:380px;text-align:center}.pbar{height:12px;background:#d7e3e5;border-radius:8px;overflow:hidden;margin:14px 0}.pbar div{height:100%;background:#1b8a4b}
 .toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#14272b;color:#fff;padding:10px 16px;border-radius:12px;z-index:9;font-size:14px;max-width:90%;text-align:center}
 .note{font-size:13px;color:var(--mut)}.tag{display:inline-block;background:#e8f1f2;border-radius:8px;padding:2px 8px;font-size:12px;color:var(--p)}
 input[type=search]{width:100%;padding:12px;border:2px solid var(--line);border-radius:12px;font-size:16px;font-family:inherit;margin-bottom:10px}
@@ -71,16 +72,22 @@ function tsay(t){
   if(!('speechSynthesis' in window)){toast('الصوت غير متوفر حالياً، جرب لما يكون في نت');return}
   try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);u.lang='en-US';if(voice)u.voice=voice;u.rate=S.rate;speechSynthesis.speak(u)}catch(e){toast('الصوت غير متوفر حالياً، جرب لما يكون في نت')}
 }
-var AB={},AM=null,AMP=null;
-function loadMap(){if(AM)return Promise.resolve(AM);if(!AMP)AMP=fetch('acmap.json').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){AM=j;return j}).catch(function(){AMP=null;return null});return AMP}
-function loadChunk(i){var k='c'+i;if(AB[k]&&AB[k].then)return AB[k];if(AB[k])return Promise.resolve(AB[k]);AB[k]=fetch('ac'+i+'.json').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){AB[k]=j;return j}).catch(function(){delete AB[k];return null});return AB[k]}
+var AB={},AM=null,AMP=null,LOCAL=location.protocol==='file:',BASE=LOCAL?HOST:'';
+function loadMap(){if(AM)return Promise.resolve(AM);if(!AMP)AMP=fetch(BASE+'acmap.json').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){AM=j;return j}).catch(function(){AMP=null;return null});return AMP}
+function loadChunk(i){var k='c'+i;if(AB[k]&&AB[k].then)return AB[k];if(AB[k])return Promise.resolve(AB[k]);AB[k]=fetch(BASE+'ac'+i+'.json').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){AB[k]=j;return j}).catch(function(){delete AB[k];return null});return AB[k]}
 function clip(f){return loadMap().then(function(m){if(!m||m.m[f]===undefined)return null;return loadChunk(m.m[f]).then(function(c){return c&&c[f]})})}
-setTimeout(function(){loadMap().then(function(m){if(!m)return;var p=Promise.resolve();for(var i=0;i<m.n;i++)(function(i){p=p.then(function(){return loadChunk(i)})})(i)})},4000);
+if(!LOCAL)setTimeout(function(){loadMap().then(function(m){if(!m)return;var p=Promise.resolve();for(var i=0;i<m.n;i++)(function(i){p=p.then(function(){return loadChunk(i)})})(i)})},4000);
 function say(t,f){
   if(!f){tsay(t);return}
   try{
     if(!AC)AC=new Audio();
     try{speechSynthesis.cancel()}catch(e){}
+    if(LOCAL){
+      var done0=0,net=function(){if(done0)return;done0=1;clip(f).then(function(d){if(!d){tsay(t);return}var dn=0,fb2=function(){if(dn)return;dn=1;tsay(t)};AC.onerror=fb2;AC.src='data:audio/mpeg;base64,'+d;AC.playbackRate=S.rate||1;var p2=AC.play();if(p2&&p2.catch)p2.catch(fb2)})};
+      AC.onerror=net;AC.src='audio/'+f;AC.playbackRate=S.rate||1;
+      var p0=AC.play();if(p0&&p0.catch)p0.catch(net);
+      return;
+    }
     clip(f).then(function(d){
       if(!d){tsay(t);return}
       var done=0,fb=function(){if(done)return;done=1;tsay(t)};
@@ -181,17 +188,48 @@ function more(){cur='more';nav();
   +'<div class="tile" onclick="go(\'grammar\')"><div class="i">📖</div><b>قواعد</b></div>'
   +'<div class="tile" onclick="go(\'search\')"><div class="i">🔍</div><b>بحث</b></div>'
   +'<div class="tile" onclick="go(\'about\')"><div class="i">ℹ️</div><b>عن التطبيق</b></div></div></div>'
+  +'<div class="card"><h2>🔁 تحديث التطبيق</h2><div class="note">'+(hasA()?'النسخة '+Android.versionName():'نسخة الويب بتتحدث لوحدها')+'</div><div style="height:8px"></div><button class="btn" onclick="checkApk(true)">تحقق من التحديث</button></div>'
   +'<div class="card"><h2>📊 إحصائياتك</h2><div class="note">كلمات شفتها: '+seenCount()+' · محفوظة: '+learned()+'<br>تمارين: '+S.hist.length+' · متوسط النتيجة: '+avg+'%<br>أيام متتالية: '+S.streak+'</div></div>'
   +'<div class="card"><h2>🔈 سرعة النطق</h2><input type="range" min="0.5" max="1.1" step="0.05" value="'+S.rate+'" style="width:100%" oninput="S.rate=parseFloat(this.value);save()"><div class="row"><span class="note">بطيء</span><span class="sp"></span><span class="note">عادي</span></div><button class="btn sec" onclick="say(\'Hello, how are you today?\',\'a-test.mp3\')">جرب الصوت</button></div></main>')}
 function about(){cur='more';nav();
   show(hdr('عن التطبيق')+'<main><div class="card"><p>مدرّس الإنجليزي: كلمات وجمل وقواعد بسيطة بالعربي السوداني، مع نطق صوتي وتمارين ومراجعة ذكية.</p><p class="note">نسخة المحتوى: '+D.version+' ('+esc(D.updated||'')+')<br>نسخة التطبيق: '+APPVER+'</p><p class="note">النطق بالحروف العربية تقريبي. الصوت تسجيلات جاهزة بتتخزن في جوالك بعد أول استماع وبتشتغل من غير نت؛ لو التسجيل ما متاح بنستخدم صوت الجوال. التطبيق تعليمي ومجاني ومن غير جمع بيانات: تقدّمك محفوظ في جوالك بس.</p>'+(D.changelog?'<p><b>الجديد:</b> '+esc(D.changelog)+'</p>':'')+'<button class="btn sec" onclick="if(confirm(\'مسح كل تقدمك؟\')){localStorage.removeItem(\'et1\');location.reload()}">مسح التقدّم</button></div></main>')}
 /* updates */
 function checkUpdate(){
-  if(!navigator.onLine||location.protocol==='file:')return;
-  fetch('data.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+  if(!navigator.onLine)return;
+  fetch(BASE+'data.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
     if(j&&j.topics&&j.version>D.version){S.data=j;save();toast('تم تحديث المحتوى للنسخة '+j.version+(j.changelog?': '+j.changelog:''));D=j;idx();if(cur==='home')home()}
   }).catch(function(){});
 }
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});
+
+/* in-app APK update */
+var UI={};
+function hasA(){return typeof Android!=='undefined'&&Android.checkUpdate}
+function updDlg(h){var o=document.getElementById('upd');if(!o){o=document.createElement('div');o.id='upd';o.className='updo';document.body.appendChild(o)}o.innerHTML=fx(h)}
+function updClose(){var o=document.getElementById('upd');if(o)o.remove()}
+function mb(n){return n?(n/1048576).toFixed(1)+' ميجا':''}
+function checkApk(manual){
+  if(!hasA()){if(manual)toast('فحص التحديث شغال بس جوّه تطبيق الأندرويد');return}
+  UI.manual=!!manual;try{localStorage.setItem('updchk',String(Date.now()))}catch(e){}
+  Android.checkUpdate();
+}
+window.onUpdInfo=function(r){
+  if(r.err){if(UI.manual)toast('تعذر الفحص. تأكد من الإنترنت وجرب تاني');return}
+  if(r.code>r.cur){UI.info=r;
+    updDlg('<div class="updb"><h2>في نسخة جديدة</h2><p class="note">النسخة '+r.name+(r.size?' · '+mb(r.size):'')+'</p>'+(r.notes?'<p>'+r.notes+'</p>':'')+'<button class="btn" onclick="updStart()">حدّث الآن</button><div style="height:8px"></div><button class="btn" style="background:#5b7075" onclick="updClose()">لاحقاً</button></div>');
+  }else if(UI.manual)toast('أنت على آخر نسخة ('+(r.curName||'')+')');
+};
+function updStart(){
+  updDlg('<div class="updb"><h2>جاري التنزيل</h2><div class="pbar"><div id="pfill" style="width:0%"></div></div><p class="note" id="ptxt">0%</p><button class="btn" style="background:#5b7075" onclick="Android.cancelUpdate()">إلغاء</button></div>');
+  Android.startUpdate();
+}
+window.onUpdProg=function(p,g,t){var f=document.getElementById('pfill');if(f)f.style.width=p+'%';var x=document.getElementById('ptxt');if(x)x.textContent=p+'%'+(t?' · '+mb(g)+' من '+mb(t):'')};
+window.onUpdDone=function(s){
+  if(s==='installer'){updClose();return}
+  if(s==='perm'){updDlg('<div class="updb"><h2>محتاجين إذن</h2><p>فعّل «السماح بتثبيت التطبيقات» للتطبيق دا في الصفحة اللي فتحناها، ثم ارجع واضغط تحقق من التحديث تاني.</p><button class="btn" onclick="updClose()">تمام</button></div>');return}
+  updClose();
+  toast(s==='cancel'?'اتلغى التنزيل':s==='hash'?'الملف ما سليم. ما اتثبت، جرب تاني':'فشل التنزيل. تأكد من الإنترنت وجرب تاني');
+};
+(function(){if(!hasA())return;var l=0;try{l=+localStorage.getItem('updchk')||0}catch(e){}if(Date.now()-l>43200000)setTimeout(function(){checkApk(false)},3000)})();
 touchStreak();nav();home();checkUpdate();
 </script></body></html>
